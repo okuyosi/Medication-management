@@ -38,3 +38,15 @@ Service Worker は HTTPS または localhost で動作します。iPhone の Saf
 - `index.html`、`style.css`、`app.js` 画面と服薬記録の処理
 
 画面ファイルを更新して配信するときは、`sw.js` の `VERSION` を更新してください。
+
+## PWA の確認
+
+```sh
+node tests/pwa-assets.cjs
+node tests/service-worker.cjs
+node tests/medication-actions.cjs
+```
+
+前者は Manifest と PNG のサイズを確認します。2番目は Service Worker のキャッシュ更新と通信失敗時の応答を模擬します。3番目は隔離した保存領域で服薬記録と取り消しを確認します。ブラウザでは開発者ツールの Application または Safari の Web インスペクタで Manifest と Service Worker を確認できます。
+
+初回オンライン起動で基本ファイルを保存します。配信時は画面ファイルと `sw.js` の `VERSION` を一緒に更新してください。新しいキャッシュの保存後に切り替わり、次の起動時に新しい画面が表示されます。

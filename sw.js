@@ -1,5 +1,5 @@
 // Increment VERSION whenever the app shell changes.
-const VERSION = 'v2';
+const VERSION = 'v3';
 const CACHE_PREFIX = 'medication-journal-shell-' + encodeURIComponent(self.registration.scope) + '-';
 const CACHE_NAME = CACHE_PREFIX + VERSION;
 const SHELL = [
@@ -25,18 +25,20 @@ self.addEventListener('activate', event => {
   })());
 });
 
+// Serve the installed shell as one version. A new worker installs the next
+// complete shell before activation, so offline and online launches agree.
+const scopeURL = new URL(self.registration.scope);
+const indexURL = new URL('./index.html', scopeURL).href;
 self.addEventListener('fetch', event => {
   const request = event.request;
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
-  if (request.mode === 'navigate' && url.href.startsWith(self.registration.scope)) {
+  const appNavigation = request.mode === 'navigate' &&
+    (url.pathname === scopeURL.pathname || url.pathname === new URL(indexURL).pathname);
+  if (appNavigation) {
     event.respondWith((async () => {
-      try {
-        const response = await fetch(request);
-        if (response.ok) return response;
-      } catch { /* Use the installed app shell while offline. */ }
       const cache = await caches.open(CACHE_NAME);
-      return (await cache.match('./index.html')) || Response.error();
+      return (await cache.match(indexURL)) || fetch(request);
     })());
   } else if (assetURLs.has(url.href)) {
     event.respondWith((async () => {

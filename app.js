@@ -185,7 +185,15 @@ window.addEventListener('offline', updatePwaStatus);
 if ('serviceWorker' in navigator && window.isSecureContext && location.protocol !== 'file:') {
   window.addEventListener('load', async () => {
     try {
-      await navigator.serviceWorker.register('./sw.js');
+      const registration = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
+      // Check for a new complete shell when the app returns to the foreground.
+      let lastUpdateCheck = Date.now();
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && navigator.onLine && Date.now() - lastUpdateCheck > 3600000) {
+          lastUpdateCheck = Date.now();
+          registration.update().catch(() => { /* Keep the installed shell offline. */ });
+        }
+      });
       await navigator.serviceWorker.ready;
       offlineReady = true;
       updatePwaStatus();

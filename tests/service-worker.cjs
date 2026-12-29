@@ -53,10 +53,15 @@ async function request(url, mode) {
 }
 (async () => {
   stores.set('unrelated-cache', new Map());
+  const oldCache = 'medication-journal-shell-' + encodeURIComponent(scope) + '-old';
+  stores.set(oldCache, new Map());
   await lifecycle('install');
   await lifecycle('activate');
   assert.equal(claimed, true);
   assert.equal(stores.has('unrelated-cache'), true);
+  assert.equal(stores.has(oldCache), false);
+  assert.equal(await request(scope + '?launch=1', 'navigate'), 'cached:' + scope + 'index.html');
+  assert.equal(await request('https://example.test/other/', 'navigate'), undefined);
   offline = true;
   assert.equal(await request(scope, 'navigate'), 'cached:' + scope + 'index.html');
   for (const asset of ['style.css', 'app.js', 'manifest.json', 'icons/apple-touch-icon.png']) {
