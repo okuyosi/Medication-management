@@ -10,7 +10,7 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
-  <title>服薬ノート | 服薬ダッシュボード</title>
+  <title>服薬ノート</title>
   <link rel="stylesheet" href="style.css">
   <script src="app.js" defer></script>
 </head>
@@ -30,63 +30,57 @@
         <span class="brand-icon"><svg class="icon"><use href="#icon-pill"/></svg></span>
         <span>服薬ノート</span>
       </a>
-      <div class="privacy-label"><svg class="icon"><use href="#icon-shield"/></svg><span>このブラウザに保存</span></div>
+      <div class="header-summary" aria-label="今月の服薬記録">
+        <svg class="icon" aria-hidden="true"><use href="#icon-chart"/></svg>
+        <span>今月の記録 <strong id="month-count">0</strong>日</span>
+      </div>
     </div>
   </header>
   <main class="dashboard">
-    <div class="page-heading">
-      <div class="eyebrow"><span class="eyebrow-line"></span> MEDICATION JOURNAL</div>
-      <h1>服薬ダッシュボード</h1>
-      <p>毎日の服薬を、シンプルに記録しましょう。</p>
-    </div>
-    <div class="dashboard-grid">
-      <section class="card calendar-card" aria-labelledby="calendar-title">
-        <div class="card-heading">
-          <div class="heading-icon"><svg class="icon"><use href="#icon-calendar"/></svg></div>
-          <div><div class="overline">CALENDAR</div><h2 id="calendar-title">服薬カレンダー</h2></div>
+    <section class="card calendar-card" aria-labelledby="calendar-title">
+      <div class="card-heading">
+        <div class="heading-icon"><svg class="icon" aria-hidden="true"><use href="#icon-calendar"/></svg></div>
+        <h1 id="calendar-title">服薬カレンダー</h1>
+      </div>
+      <div class="calendar-toolbar">
+        <h2 id="month-title" aria-live="polite"></h2>
+        <div class="calendar-controls">
+          <button class="today-link" id="go-today" type="button">今月</button>
+          <button class="icon-button" id="prev-month" type="button" aria-label="前の月"><svg class="icon" aria-hidden="true"><use href="#icon-left"/></svg></button>
+          <button class="icon-button" id="next-month" type="button" aria-label="次の月"><svg class="icon" aria-hidden="true"><use href="#icon-right"/></svg></button>
         </div>
-        <div class="calendar-toolbar">
-          <h3 id="month-title" aria-live="polite"></h3>
-          <div class="calendar-controls">
-            <button class="today-link" id="go-today" type="button">今月</button>
-            <button class="icon-button" id="prev-month" type="button" aria-label="前の月"><svg class="icon"><use href="#icon-left"/></svg></button>
-            <button class="icon-button" id="next-month" type="button" aria-label="次の月"><svg class="icon"><use href="#icon-right"/></svg></button>
-          </div>
+      </div>
+      <div class="calendar" role="table" aria-labelledby="month-title">
+        <div class="weekdays" role="row">
+          <span role="columnheader">日</span><span role="columnheader">月</span><span role="columnheader">火</span><span role="columnheader">水</span><span role="columnheader">木</span><span role="columnheader">金</span><span role="columnheader">土</span>
         </div>
-        <div class="calendar" role="table" aria-labelledby="month-title">
-          <div class="weekdays" role="row">
-            <span role="columnheader">日</span><span role="columnheader">月</span><span role="columnheader">火</span><span role="columnheader">水</span><span role="columnheader">木</span><span role="columnheader">金</span><span role="columnheader">土</span>
-          </div>
-          <div id="calendar-days" role="rowgroup"></div>
-        </div>
-        <div class="legend">
-          <span><i class="legend-dot recorded"></i>服薬済み</span>
-          <span><i class="legend-dot current"></i>今日</span>
-          <span><i class="legend-dot empty"></i>未記録</span>
-        </div>
-      </section>
-      <aside class="side-column">
-        <section class="card today-card" aria-labelledby="today-title">
-          <div class="overline">TODAY'S CHECK</div>
-          <h2 id="today-title">今日の服薬</h2>
-          <p class="today-date" id="today-date"></p>
-          <div class="pill-visual" aria-hidden="true"><div class="pill-ring"><svg class="icon"><use href="#icon-pill"/></svg></div></div>
-          <div class="status" id="status"><span class="status-dot"></span><span id="status-text">未記録</span></div>
-          <p class="status-description" id="status-description">薬を飲んだら、下のボタンを押してください。</p>
-          <button class="check-button" id="check-button" type="button"><svg class="icon"><use href="#icon-check"/></svg><span id="check-label">服薬を記録する</span></button>
-          <button class="undo-button" id="undo-button" type="button" hidden>記録を取り消す</button>
-          <button class="undo-button" id="cancel-undo" type="button" hidden>キャンセル</button>
-          <p id="feedback" class="feedback" role="status" aria-live="polite"></p>
-        </section>
-        <section class="card summary-card" aria-labelledby="summary-title">
-          <div class="summary-heading"><div class="heading-icon"><svg class="icon"><use href="#icon-chart"/></svg></div><div><div class="overline">MONTHLY SUMMARY</div><h2 id="summary-title">今月の記録</h2></div></div>
-          <div class="summary-value"><strong id="month-count">0</strong><span>日</span></div>
-          <p>今月の服薬記録日数</p>
-        </section>
-      </aside>
-    </div>
-    <p class="storage-note"><svg class="icon"><use href="#icon-shield"/></svg>記録はこのブラウザ内に保存されます。ブラウザのデータを削除すると記録も消去されます。</p>
+        <div id="calendar-days" role="rowgroup"></div>
+      </div>
+      <div class="legend">
+        <span><i class="legend-dot recorded"></i>服薬済み</span>
+        <span><i class="legend-dot current"></i>今日</span>
+        <span><i class="legend-dot empty"></i>未記録</span>
+      </div>
+      <p class="calendar-hint">日付をタップして記録を編集できます。</p>
+    </section>
+    <p class="storage-note"><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg>記録はこのブラウザ内に保存されます。ブラウザのデータを削除すると記録も消去されます。</p>
     <p class="pwa-status" id="pwa-status" role="status"></p>
   </main>
+  <button class="floating-check" id="check-button" type="button">
+    <svg class="icon" aria-hidden="true"><use href="#icon-check"/></svg><span id="check-label">今日の服薬を記録</span>
+  </button>
+  <p id="feedback" class="toast" role="status" aria-live="polite"></p>
+  <dialog id="record-dialog" aria-labelledby="editor-title" aria-describedby="editor-description">
+    <div class="editor">
+      <div class="overline">RECORD EDITOR</div>
+      <h2 id="editor-title"></h2>
+      <p id="editor-description"></p>
+      <p id="editor-error" class="editor-error" role="alert"></p>
+      <div class="editor-actions">
+        <button class="check-button" id="editor-save" type="button"></button>
+        <button class="undo-button" id="editor-cancel" type="button">キャンセル</button>
+      </div>
+    </div>
+  </dialog>
 </body>
 </html>

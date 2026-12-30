@@ -1,4 +1,4 @@
-// Exercise the dashboard in an isolated DOM/storage model.
+// Exercise calendar editing in an isolated DOM/storage model.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -6,14 +6,18 @@ const vm = require('node:vm');
 class Element {
   constructor() {
     this.listeners = {};
-    this.classList = { toggle() {} };
+    this.children = [];
     this.textContent = '';
+    this.isConnected = false;
   }
   addEventListener(type, fn) { this.listeners[type] = fn; }
   setAttribute() {}
-  append() {}
-  replaceChildren() {}
-  click() { this.listeners.click(); }
+  append(...children) { this.children.push(...children); }
+  replaceChildren(...children) { this.children = children; }
+  click() { if (!this.disabled) this.listeners.click?.(); }
+  focus() {}
+  showModal() { this.open = true; }
+  close() { this.open = false; this.listeners.close?.(); }
 }
 const elements = new Map();
 const element = id => {
@@ -35,25 +39,35 @@ const context = {
     getItem: key => storage.get(key) || null,
     setItem: (key, value) => storage.set(key, value)
   },
-  setInterval() {},
-  console
+  setInterval() {}, setTimeout() {}, clearTimeout() {}, console
 };
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../app.js'), 'utf8'), context);
 const key = 'medication-journal-v1';
-assert.equal(element('check-button').disabled, false);
+const records = () => JSON.parse(storage.get(key) || '{}');
 element('check-button').click();
-assert.equal(element('check-button').disabled, true);
+assert.equal(Object.keys(records()).length, 1);
 assert.equal(element('month-count').textContent, 1);
 const saved = storage.get(key);
 element('check-button').click();
+assert.equal(element('record-dialog').open, true);
+element('editor-cancel').click();
 assert.equal(storage.get(key), saved);
-element('undo-button').click();
-element('cancel-undo').click();
-assert.equal(storage.get(key), saved);
-element('undo-button').click();
-element('undo-button').click();
-assert.equal(Object.keys(JSON.parse(storage.get(key))).length, 0);
-assert.equal(element('check-button').disabled, false);
+const today = new Date();
+const dateKey = date => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'),
+  String(date.getDate()).padStart(2, '0')].join('-');
+const past = dateKey(new Date(today.getFullYear(), today.getMonth() - 1, 15));
+const future = dateKey(new Date(today.getFullYear(), today.getMonth() + 1, 15));
+for (const day of [past, future]) {
+  context.openEditor(day, new Element());
+  element('editor-save').click();
+  assert.ok(records()[day]);
+  context.openEditor(day, new Element());
+  element('editor-save').click();
+  assert.equal(records()[day], undefined);
+}
+context.openEditor(dateKey(today), new Element());
+element('editor-save').click();
+assert.equal(Object.keys(records()).length, 0);
 const month = element('month-title').textContent;
 element('next-month').click();
 assert.notEqual(element('month-title').textContent, month);

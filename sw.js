@@ -1,5 +1,5 @@
 // Increment VERSION whenever the app shell changes.
-const VERSION = 'v3';
+const VERSION = 'v5';
 const CACHE_PREFIX = 'medication-journal-shell-' + encodeURIComponent(self.registration.scope) + '-';
 const CACHE_NAME = CACHE_PREFIX + VERSION;
 const SHELL = [

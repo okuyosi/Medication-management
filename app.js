@@ -5,8 +5,13 @@ const byId = id => document.getElementById(id);
 const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
 const pad = n => String(n).padStart(2, '0');
 const dateKey = date => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-const monthStart = date => new Date(date.getFullYear(), date.getMonth(), 1, 12);
 const makeDate = (year, month, day) => new Date(year, month, day, 12);
+const monthStart = date => makeDate(date.getFullYear(), date.getMonth(), 1);
+const dateFromKey = key => {
+  const [year, month, day] = key.split('-').map(Number);
+  return makeDate(year, month - 1, day);
+};
+const dateLabel = date => `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日（${weekdays[date.getDay()]}）`;
 
 function readRecords() {
   const raw = localStorage.getItem(STORAGE_KEY);
@@ -22,20 +27,22 @@ let records = {};
 let storageAvailable = true;
 let today = new Date();
 let displayedMonth = monthStart(today);
-let undoPending = false;
+let editingKey = null;
+let editorTrigger = null;
+let toastTimer;
+try { records = readRecords(); } catch { storageAvailable = false; }
 
-try {
-  records = readRecords();
-} catch {
-  storageAvailable = false;
+function notify(message) {
+  byId('feedback').textContent = message;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { byId('feedback').textContent = ''; }, 3500);
 }
 
 function renderCalendar() {
   const year = displayedMonth.getFullYear();
   const month = displayedMonth.getMonth();
-  const first = makeDate(year, month, 1);
+  const offset = makeDate(year, month, 1).getDay();
   const last = makeDate(year, month + 1, 0).getDate();
-  const offset = first.getDay();
   const cellCount = Math.ceil((offset + last) / 7) * 7;
   byId('month-title').textContent = `${year}年${month + 1}月`;
   byId('go-today').disabled = year === today.getFullYear() && month === today.getMonth();
@@ -50,70 +57,92 @@ function renderCalendar() {
     }
     const date = makeDate(year, month, i - offset + 1);
     const key = dateKey(date);
-    const outside = date.getMonth() !== month;
     const recorded = Boolean(records[key]);
     const isToday = key === dateKey(today);
     const cell = document.createElement('div');
-    cell.className = ['day', outside && 'outside', recorded && 'is-recorded', isToday && 'is-today'].filter(Boolean).join(' ');
+    cell.className = 'day';
     cell.setAttribute('role', 'cell');
-    cell.setAttribute('aria-label', `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日${isToday ? '、今日' : ''}、${recorded ? '服薬済み' : '未記録'}`);
-    if (isToday) cell.setAttribute('aria-current', 'date');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = ['day-button', date.getMonth() !== month && 'outside',
+      recorded && 'is-recorded', isToday && 'is-today'].filter(Boolean).join(' ');
+    button.setAttribute('aria-label', `${dateLabel(date)}${isToday ? '、今日' : ''}、${recorded ? '服薬済み' : '未記録'}、編集`);
+    if (isToday) button.setAttribute('aria-current', 'date');
     const number = document.createElement('span');
     number.className = 'day-number';
     number.textContent = date.getDate();
-    cell.append(number);
+    button.append(number);
+    button.addEventListener('click', () => openEditor(key, button));
+    cell.append(button);
     row.append(cell);
   }
   byId('calendar-days').replaceChildren(fragment);
 }
 
 function render() {
-  const key = dateKey(today);
-  const done = Boolean(records[key]);
-  byId('today-date').textContent = `${today.getFullYear()}年${today.getMonth() + 1}月${today.getDate()}日（${weekdays[today.getDay()]}）`;
-  byId('status').classList.toggle('done', done);
-  byId('status-text').textContent = done ? '服薬済み' : '未記録';
-  byId('status-description').textContent = done
-    ? `今日の服薬を ${new Date(records[key]).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })} に記録しました。`
-    : '薬を飲んだら、下のボタンを押してください。';
-  byId('check-button').disabled = done || !storageAvailable;
-  byId('check-label').textContent = done ? '記録済み' : '服薬を記録する';
-  byId('undo-button').hidden = !done || !storageAvailable;
-  byId('undo-button').textContent = undoPending ? '取り消しを確定する' : '記録を取り消す';
-  byId('cancel-undo').hidden = !undoPending || !done;
-  const prefix = key.slice(0, 7);
+  const done = Boolean(records[dateKey(today)]);
+  const prefix = dateKey(today).slice(0, 7);
   byId('month-count').textContent = Object.keys(records).filter(day => day.startsWith(prefix)).length;
+  byId('check-label').textContent = done ? '今日の記録を編集' : '今日の服薬を記録';
+  byId('check-button').disabled = !storageAvailable;
   renderCalendar();
-  if (!storageAvailable) {
-    byId('feedback').textContent = 'ブラウザの保存機能を利用できません。設定をご確認ください。';
-  }
+  if (!storageAvailable) notify('ブラウザの保存機能を利用できません。設定をご確認ください。');
 }
 
-function saveChange(remove) {
+function saveRecord(key, remove) {
   try {
     const latest = readRecords();
-    const now = new Date();
-    if (dateKey(now) !== dateKey(today)) {
-      today = now;
-      records = latest;
-      undoPending = false;
-      render();
-      byId('feedback').textContent = '日付が変わりました。今日の状態をご確認ください。';
-      return;
-    }
-    const key = dateKey(now);
     if (remove) delete latest[key];
-    else if (!latest[key]) latest[key] = now.toISOString();
+    else if (!latest[key]) {
+      const date = dateFromKey(key);
+      const now = new Date();
+      date.setHours(now.getHours(), now.getMinutes(), now.getSeconds(), now.getMilliseconds());
+      latest[key] = date.toISOString();
+    }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(latest));
     records = latest;
-    undoPending = false;
+    if (editingKey) displayedMonth = monthStart(dateFromKey(key));
     render();
-    byId('feedback').textContent = remove ? '今日の記録を取り消しました。' : '今日の服薬を記録しました。';
+    notify(remove ? '記録を取り消しました。' : '服薬を記録しました。');
+    return true;
   } catch {
-    byId('feedback').textContent = '保存できませんでした。ブラウザの保存設定をご確認ください。';
+    const message = '保存できませんでした。ブラウザの保存設定をご確認ください。';
+    if (editingKey) byId('editor-error').textContent = message;
+    else notify(message);
+    return false;
   }
 }
 
+function openEditor(key, trigger) {
+  editingKey = key;
+  editorTrigger = trigger;
+  byId('editor-error').textContent = '';
+  const recorded = Boolean(records[key]);
+  byId('editor-title').textContent = dateLabel(dateFromKey(key));
+  byId('editor-description').textContent = recorded
+    ? 'この日は服薬済みです。記録を取り消せます。'
+    : 'この日の服薬を記録できます。';
+  byId('editor-save').textContent = recorded ? '記録を取り消す' : '服薬を記録する';
+  byId('editor-save').disabled = !storageAvailable;
+  byId('record-dialog').showModal();
+}
+
+byId('editor-save').addEventListener('click', () => {
+  if (editingKey && saveRecord(editingKey, Boolean(records[editingKey]))) byId('record-dialog').close();
+});
+byId('editor-cancel').addEventListener('click', () => byId('record-dialog').close());
+byId('record-dialog').addEventListener('close', () => {
+  editingKey = null;
+  if (editorTrigger && editorTrigger.isConnected) editorTrigger.focus();
+  else byId('check-button').focus();
+  editorTrigger = null;
+});
+byId('check-button').addEventListener('click', () => {
+  refreshDate();
+  const key = dateKey(today);
+  if (records[key]) openEditor(key, byId('check-button'));
+  else saveRecord(key, false);
+});
 byId('prev-month').addEventListener('click', () => {
   displayedMonth = makeDate(displayedMonth.getFullYear(), displayedMonth.getMonth() - 1, 1);
   renderCalendar();
@@ -123,23 +152,9 @@ byId('next-month').addEventListener('click', () => {
   renderCalendar();
 });
 byId('go-today').addEventListener('click', () => {
-  displayedMonth = monthStart(new Date());
   refreshDate();
+  displayedMonth = monthStart(today);
   renderCalendar();
-});
-byId('check-button').addEventListener('click', () => saveChange(false));
-byId('undo-button').addEventListener('click', () => {
-  if (undoPending) saveChange(true);
-  else {
-    undoPending = true;
-    byId('feedback').textContent = '今日の記録を取り消しますか？';
-    render();
-  }
-});
-byId('cancel-undo').addEventListener('click', () => {
-  undoPending = false;
-  byId('feedback').textContent = '';
-  render();
 });
 
 function refreshDate() {
@@ -148,8 +163,6 @@ function refreshDate() {
     const wasCurrentMonth = dateKey(displayedMonth).slice(0, 7) === dateKey(today).slice(0, 7);
     today = now;
     if (wasCurrentMonth) displayedMonth = monthStart(now);
-    undoPending = false;
-    byId('feedback').textContent = '';
     render();
   }
 }
@@ -158,8 +171,7 @@ window.addEventListener('storage', event => {
     try {
       records = readRecords();
       storageAvailable = true;
-      undoPending = false;
-      byId('feedback').textContent = '';
+      if (byId('record-dialog').open) byId('record-dialog').close();
       render();
     } catch {
       storageAvailable = false;

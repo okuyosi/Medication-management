@@ -31,3 +31,6 @@ Thumbs.db
 __pycache__/
 *.py[cod]
 node_modules/
+
+# Generated GitHub Pages artifact
+_site/

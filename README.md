@@ -23,8 +23,8 @@ Service Worker は HTTPS または localhost で動作します。iPhone の Saf
 
 ## 操作と保存
 
-- 「服薬を記録する」で今日の記録を保存します。重複登録は防止されます。
-- 記録の取り消しには確認操作が必要です。
+- フローティングボタンで今日の記録を保存します。記録済みの場合は編集画面が開きます。
+- カレンダーの日付をタップすると、過去・未来の日付も記録の追加や取り消しができます。
 - カレンダーの矢印で月を移動し、「今月」で戻れます。
 - 記録は localStorage に保存されます。端末間の同期はありません。Safari とホーム画面アプリで保存領域が異なる場合があります。
 - サイトデータを削除すると記録も消えます。オフラインキャッシュも端末の空き容量や OS の判断で削除される場合があります。
@@ -50,3 +50,37 @@ node tests/medication-actions.cjs
 前者は Manifest と PNG のサイズを確認します。2番目は Service Worker のキャッシュ更新と通信失敗時の応答を模擬します。3番目は隔離した保存領域で服薬記録と取り消しを確認します。ブラウザでは開発者ツールの Application または Safari の Web インスペクタで Manifest と Service Worker を確認できます。
 
 初回オンライン起動で基本ファイルを保存します。配信時は画面ファイルと `sw.js` の `VERSION` を一緒に更新してください。新しいキャッシュの保存後に切り替わり、次の起動時に新しい画面が表示されます。
+
+## GitHub Pages で公開する
+
+このアプリは静的 HTML・CSS・JavaScript です。`.github/workflows/pages.yml` が `main` への Push または手動実行でテストを行い、ブラウザに必要なファイルだけを Pages に配信します。サーバー側のビルド環境は不要です。
+
+### GitHub 側の設定
+
+1. リポジトリの **Settings → Pages** を開きます。
+2. **Build and deployment → Source** で **GitHub Actions** を選びます。
+3. **Settings → Pages** に **Enforce HTTPS** が表示される場合は有効にします。証明書の準備中は利用できない場合があります。
+4. ローカルの変更をコミットして `main` に Push します。
+5. **Actions → Deploy PWA to GitHub Pages** で実行結果を確認します。失敗した場合はログを確認し、設定後に **Run workflow** から `main` を再実行できます。
+
+通常の公開 URL は https://okuyosi.github.io/Medication-management/ です。実際の URL は Pages 設定またはワークフローのデプロイ結果で確認してください。GitHub Pages の公開サイトは原則インターネットからアクセスできます。服薬記録は各ブラウザの localStorage に保存され、配信ファイルには含まれません。
+
+### ローカルの確認と公開
+
+```sh
+node tests/pwa-assets.cjs
+node tests/service-worker.cjs
+node tests/medication-actions.cjs
+node tests/pages-paths.cjs
+git status
+git add .github/workflows/pages.yml scripts/build-pages.cjs tests/pages-paths.cjs .gitignore README.md
+git diff --cached --stat
+git commit -m "ci: deploy PWA to GitHub Pages"
+git push origin main
+```
+
+すでにある未 Push のコミットも `git push origin main` で送信されます。認証が必要な場合は GitHub の認証手順に従ってください。
+
+手動で配信ファイルを組み立てる場合は、存在しない出力先を指定して `node scripts/build-pages.cjs _site` を実行します。続いて `node tests/pages-paths.cjs _site` で検証できます。出力先は Git 管理から除外しています。
+
+公開後は HTTPS の URL を iPhone の Safari で開き、「オフライン利用の準備完了」を確認します。共有メニューから「ホーム画面に追加」し、機内モードで基本画面と記録操作を確認してください。アプリのファイルを変更するときは `sw.js` の `VERSION` も更新します。
